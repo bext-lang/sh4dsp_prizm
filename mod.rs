@@ -1630,8 +1630,6 @@ pub unsafe fn is_libb_intrinsic(symbol: String_Builder) -> bool {
         return true;
     } else if strcmp(c!("setmchar"), symbol.items) == 0 {
         return true;
-    } else if strcmp(c!("getmchar"), symbol.items) == 0{
-        return true;
     } else if strcmp(c!("char"), symbol.items) == 0{
         return true;
     } else if strcmp(c!("intrisic_div"), symbol.items) == 0 {
@@ -1682,33 +1680,50 @@ pub unsafe fn generate_elf(code: *mut String_Builder, output_file: *const c_char
 
     // Local symbols
     for j in 0..gassembler.functions.count {
-        // Look through every function
         let func: FAssembler = *gassembler.functions.items.add(j);
 
         for k in 0..func.unresolved_symbols.count {
             let unresolved: FUnresolved = *func.unresolved_symbols.items.add(k);
 
-            if is_local_label(unresolved.symbol) {
-                log(Log_Level::INFO, c!("local: %.*s"), unresolved.symbol.count, unresolved.symbol.items);
-                let off: u32 = (func.base_address-gassembler.text_segment) + unresolved.offset;
-
-                write_u32(&mut symtab, stridx as u32, false);
-                write_u32(&mut symtab, off, false);
-                write_u32(&mut symtab, 0, false);
-                write_u8(&mut  symtab, 0, false);
-                write_u8(&mut  symtab, 0, false);
-                write_u16(&mut symtab, 1, false);   // .text
-
-                sb_appendf(&mut symtab_str, c!("%.*s"),
-                    unresolved.symbol.count, unresolved.symbol.items);
-                da_append(&mut symtab_str, 0);
-                stridx += unresolved.symbol.count + 1;
-                sym_idx += 1;
-
-                write_u32(&mut rel, unresolved.offset, false);   // offset
-                write_u32(&mut rel, (sym_idx << 8) | 1, false);  // info: R_SH_DIR32
-                write_u32(&mut rel, 0, false);                   // addend
+            if !is_local_label(unresolved.symbol) {
+                continue;
             }
+            log(Log_Level::INFO, c!("local: %.*s"), unresolved.symbol.count, unresolved.symbol.items);
+            let mut found = false;
+            let mut symbol_value: u32 = 0;
+
+            for i in 0..gassembler.symbols.count {
+                let resolved: FResolved = *gassembler.symbols.items.add(i);
+
+                if strcmp(unresolved.symbol.items, resolved.symbol.items) == 0 {
+                    symbol_value = resolved.val - gassembler.text_segment;
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                log(Log_Level::ERROR, c!("sh4: undefined local label '%s'"), unresolved.symbol.items);
+                abort();
+            }
+
+
+            write_u32(&mut symtab, stridx as u32, false);
+            write_u32(&mut symtab, symbol_value, false);
+            write_u32(&mut symtab, 0, false);
+            write_u8(&mut  symtab, 0, false);
+            write_u8(&mut  symtab, 0, false);
+            write_u16(&mut symtab, 1, false);   // .text
+
+            sb_appendf(&mut symtab_str, c!("%.*s"),
+                unresolved.symbol.count, unresolved.symbol.items);
+            da_append(&mut symtab_str, 0);
+            stridx += unresolved.symbol.count + 1;
+
+            let off = (func.base_address - gassembler.text_segment) + unresolved.offset;
+            write_u32(&mut rel, off, false);   // offset
+            write_u32(&mut rel, (sym_idx << 8) | 1, false);  // info: R_SH_DIR32
+            write_u32(&mut rel, 0, false);                   // addend
+            sym_idx += 1;
         }
     }
 
@@ -1760,8 +1775,8 @@ pub unsafe fn generate_elf(code: *mut String_Builder, output_file: *const c_char
                  stridx += unresolved.symbol.count + 1;
                  sym_idx += 1;
              }
-
-             write_u32(&mut rel, unresolved.offset, false);       // offset
+             let off = (func.base_address - gassembler.text_segment) + unresolved.offset;
+             write_u32(&mut rel, off, false);       // offset
              write_u32(&mut rel, (rel_sym_idx << 8) | 1, false);  // info: R_SH_DIR32
              write_u32(&mut rel, 0, false);                       // addend
          }
