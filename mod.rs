@@ -1776,7 +1776,7 @@ pub unsafe fn generate_elf(code: *mut String_Builder, output_file: *const c_char
                  sym_idx += 1;
              }
              let off = (func.base_address - gassembler.text_segment) + unresolved.offset;
-             write_u32(&mut rel, off, false);       // offset
+             write_u32(&mut rel, off, false);                     // offset
              write_u32(&mut rel, (rel_sym_idx << 8) | 1, false);  // info: R_SH_DIR32
              write_u32(&mut rel, 0, false);                       // addend
          }
@@ -1791,6 +1791,7 @@ pub unsafe fn generate_elf(code: *mut String_Builder, output_file: *const c_char
         sb_appendf(&mut symtab_str, func.funcname);
         da_append(&mut symtab_str, 0);
         stridx += strlen(func.funcname) + 1;
+        sym_idx += 1;
     }
 
 
