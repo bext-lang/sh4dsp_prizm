@@ -1752,8 +1752,10 @@ pub unsafe fn generate_elf(code: *mut String_Builder, output_file: *const c_char
 
          for k in 0..func.unresolved_symbols.count {
              let unresolved: FUnresolved = *func.unresolved_symbols.items.add(k);
+             log(Log_Level::INFO, c!("%s (%s)"), unresolved.symbol.items,func.funcname);
 
-             if is_local_label(unresolved.symbol) || is_libb_intrinsic(unresolved.symbol){
+
+             if is_local_label(unresolved.symbol) {
                  continue; // We already added them
              }
 

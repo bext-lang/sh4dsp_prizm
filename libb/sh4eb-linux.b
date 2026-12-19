@@ -1,3 +1,5 @@
+extrn putchar;
+
 // getmchar(addr)
 getmchar __asm__( "mov.b @r4, r0", "rts", "nop" );
 // setmchar(addr, val)
